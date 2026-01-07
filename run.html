@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Top Crypto + Live Trading Panel</title>
+ <script src="config.js"></script>
+<script src="web3/meta.js"></script>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#0f1b2d;
+      --muted:#93a4c7;
+      --text:#e8eefc;
+      --border:rgba(255,255,255,.10);
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+      --good:#2bd576;
+      --bad:#ff4d4d;
+      --chip: rgba(255,255,255,.08);
+      --row: rgba(255,255,255,.05);
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      background: radial-gradient(1200px 600px at 20% -10%, rgba(87,111,255,.25), transparent 60%),
+                  radial-gradient(900px 500px at 90% 0%, rgba(43,213,118,.18), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      line-height:1.35;
+    }
+    .wrap{
+      max-width: 1250px;
+      margin: 22px auto;
+      padding: 0 14px 32px;
+    }
+
+    /* Header */
+    .header{
+      display:flex;
+      gap:12px;
+      align-items:flex-end;
+      justify-content:space-between;
+      margin-bottom: 12px;
+      flex-wrap:wrap;
+    }
+    h1{
+      margin:0;
+      font-size: 18px;
+      letter-spacing:.2px;
+    }
+    .sub{
+      margin:6px 0 0;
+      color:var(--muted);
+      font-size: 12px;
+    }
+    .controls{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+    .input, .btn{
+      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline:none;
+      box-shadow: none;
+      font-size: 14px;
+    }
+    .input{ width: 280px; }
+    .btn{
+      cursor:pointer;
+      transition: transform .04s ease, background .2s ease;
+      user-select:none;
+    }
+    .btn:hover{ background: rgba(255,255,255,.10); }
+    .btn:active{ transform: translateY(1px); }
+
+    /* Two equal columns */
+    .grid{
+      display:grid;
+      height: calc(100vh - 120px);
+      grid-template-columns: 1fr 1fr;   /* ✅ equal width */
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 980px){
+      .grid{ grid-template-columns: 1fr; }
+      .input{ width: 100%; }
+      .controls{ width:100%; justify-content:flex-start; }
+    }
+    #search {
+    display:none;
+    
+    }
+    #refresh {
+    display: none;
+    }
+    /* Cards */
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      min-height: 620px; /* keeps both panels feeling equal */
+      display:flex;
+      height: 100%;
+      min-height: 0; /* keeps both panels feeling equal */
+      flex-direction: column;
+    }
+    .meta{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap:wrap;
+    }
+    .meta .left{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      color: var(--muted);
+      font-size: 12px;
+      flex-wrap:wrap;
+    }
+    .chip{
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--chip);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .status{
+      padding: 10px 12px;
+      color: var(--muted);
+      font-size: 12px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      min-height: 36px;
+      display:flex;
+      align-items:center;
+    }
+    .error{ color: #ffb3b3; }
+
+    /* LEFT: coin table */
+    .coinWrap, .tapeWrap{
+      flex:1;
+      min-height: 0;
+      overflow:auto; /* ✅ scroll, never grow page */
+      overscroll-behavior: contain;
+    }
+    table{
+      width:100%;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    thead th{
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: rgba(10,18,34,.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 10px;
+      text-align:left;
+      font-size: 12px;
+      color: var(--muted);
+      white-space:nowrap;
+    }
+    tbody td{
+      padding: 10px 10px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      white-space:nowrap;
+      font-size: 13px;
+    }
+    tbody tr:hover{ background: rgba(255,255,255,.04); cursor:pointer; }
+
+    .coinCell{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      min-width: 180px;
+    }
+    .coinCell img{
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+    }
+    .sym{
+      font-weight: 800;
+      letter-spacing:.3px;
+      font-size: 12px;
+      line-height:1.1;
+    }
+    .name{
+      color: var(--muted);
+      font-size: 11px;
+      margin-top: 2px;
+      line-height:1.1;
+    }
+    .mono{ font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+    .right{ text-align:right; }
+    .pos{ color: var(--good); font-weight: 700; }
+    .neg{ color: var(--bad); font-weight: 700; }
+
+    /* RIGHT: sim panel */
+    .rightCard{
+      display:flex;
+      flex-direction: column;
+      min-height: 620px;
+    }
+
+    /* Top lines: lock layout so chips don't jump lines */
+    .simTop{
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .simTopRow{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .simTopLeft{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      min-width: 0;
+    }
+    .simTopRight{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:flex-end;
+      min-width: 0;
+    }
+    .simChips{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap: nowrap;         /* ✅ no wrapping */
+      overflow-x: auto;          /* ✅ scroll if needed instead of dropping lines */
+      scrollbar-width: none;
+    }
+    .simChips::-webkit-scrollbar{ display:none; }
+
+    .bigPrice{
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing:.2px;
+      white-space: nowrap;
+    }
+    .bigDelta{
+      margin-left: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      display: none;
+    }
+
+    /* Chart */
+    .chartWrap{
+      height: 170px;      /* ✅ not too tall */
+      min-height: 170px;  /* ✅ never collapses to 0 */
+      position: relative;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      padding: 10px 12px;
+    }
+    #chart{
+      display:block;
+      width:100%;
+      height:100%;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 14px;
+      background: rgba(255,255,255,.03);
+    }
+
+    .chartPills{
+      position:absolute;
+      left: 18px;
+      top: 14px;
+      display:flex;
+      gap:10px;
+      align-items:center;
+      pointer-events:none;
+      opacity:.95;
+      flex-wrap: wrap;
+      max-width: calc(100% - 36px);
+    }
+    .pill{
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.10);
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    /* Tape table: fixed height + scroll so it never stretches the page */
+    .tapeWrap{
+      flex:1;
+      overflow: auto;
+      padding: 10px 12px 12px;
+    }
+    .tapeTable{
+      width:100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 14px;
+      overflow:hidden;
+    }
+    .tapeTable thead th{
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: rgba(10,18,34,.92);
+      padding: 10px 10px;
+    }
+    .tapeTable tbody td{
+      padding: 10px 10px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      font-size: 13px;
+    }
+
+    /* little hint on selection */
+    .selectedRow{
+      outline: 1px solid rgba(87,111,255,.55);
+      background: rgba(87,111,255,.12);
+    }
+    /* MAIN PAGE LAYOUT */
+.app{
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* prevents page growth */
+}
+
+/* TOP TABLE (60px fixed) */
+.topBar{
+  height: 260px;
+  flex: 0 0 60px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.topTable{
+  width: 100%;
+  height: 100%;
+
+}
+
+.topTable th{
+  text-align: left;
+  font-size: 16px;
+  color: #9fb4ff;
+  background: rgba(255,255,255,0.03);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+.topBar2{
+  height: 160px;
+  flex: 0 0 60px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.topTable2{
+  width: 100%;
+  height: 100%;
+
+}
+
+.topTable2 th{
+  text-align: left;
+  font-size: 12px;
+  color: #9fb4ff;
+  background: rgba(255,255,255,0.03);
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+/* TWO-PANEL AREA */
+.grid{
+  flex: 1;                       /* fills remaining space */
+  display: grid;
+  grid-template-columns: 1fr 1fr;/* equal width */
+  gap: 14px;
+  min-height: 0;                 /* CRITICAL */
+}
+
+/* CARDS */
+.card{
+  display: flex;
+  flex-direction: column;
+  min-height: 0;                 /* CRITICAL */
+}
+
+/* SCROLL AREAS INSIDE CARDS */
+.coinWrap,
+.tapeWrap{
+  flex: 1;
+  overflow: auto;
+  min-height: 0;                 /* CRITICAL */
+}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1></h1>
+        <div class="sub"></div>
+      </div>
+      <div class="controls">
+        <input id="search" class="input" placeholder="Search (BTC, Ethereum, etc.)" />
+        <button id="refresh" class="btn">Refresh</button>
+      </div>
+    </div>
+    <div class="topBar2">
+<table class="topTable2">
+<tr>
+<th><font size=10 color=silver><center>JavaScript DEX Arbitrage Bot V5</center></font></th>
+</tr>
+</table>
+</div>
+<div class="topBar">
+<table class="topTable">
+<tr>
+<th data-key="PUBLIC_ADDRESS">PUBLIC_ADDRESS: </th>
+<th data-key="WALLET_BAL">Wallet Bal: </th></tr><tr>
+<th data-key="MAX_SPEAND">MaxSpend: </th>
+<th data-key="NETWORK">Network: </th>
+<th data-key="STATUS">Status: </th></th></tr><tr>
+<th data-key="FEEDBACK">Feedback: </th>
+</tr>
+</table>
+</div>
+
+    <div class="grid">
+      <!-- LEFT -->
+      <div class="card" id="leftCard">
+        <div class="meta">
+          <div class="left">
+            
+            <span class="chip" id="count">Coins: —</span>
+          </div>
+          <div class="left">
+            <span class="chip"></span>
+          </div>
+        </div>
+
+        <div class="status" id="leftStatus">Loading…</div>
+
+        <div class="coinWrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Coin</th>
+                <th class="right">Price</th>
+                <th class="right">24h %</th>
+                <th class="right">Mkt Cap</th>
+              </tr>
+            </thead>
+            <tbody id="coinBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div class="card rightCard" id="rightCard">
+        <div class="simTop">
+          <div class="simTopRow">
+            <div class="simTopLeft">
+              <div class="simChips">
+                <span class="chip">Live</span>
+                <span class="chip" id="simSymbol">Looking for:Arbitrage </span>
+              </div>
+            </div>
+            <div class="simTopRight">
+              <span class="chip" id="running">Running</span>
+            </div>
+          </div>
+
+          <div class="simTopRow" style="margin-top:10px;">
+            <div style="display:flex; align-items:baseline; min-width:0;">
+              <span class="bigPrice" id="simPrice">$—</span>
+              <span class="bigDelta" id="simDelta"></span>
+            </div>
+            <div class="simChips" style="justify-content:flex-end;">
+              <span class="chip" id="windowChip">Window: 240 pts</span>
+              <span class="chip" id="tradeChip">Trades: 0</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="chartWrap">
+          <div class="chartPills">
+            <span class="pill" id="hlPill">H: —  •  L: —</span>
+            <span class="pill" id="vwapPill">VWAP: —</span>
+          </div>
+          <canvas id="chart"></canvas>
+        </div>
+
+        <div class="tapeWrap">
+          <table class="tapeTable">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Action</th>
+                <th class="right">Price</th>
+                <th class="right">Size</th>
+              </tr>
+            </thead>
+            <tbody id="tapeBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+	
+const CG_URL =
+  "https://api.coingecko.com/api/v3/coins/markets" +
+  "?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&sparkline=false";
+
+const search = document.getElementById("search");
+const refreshBtn = document.getElementById("refresh");
+const asof = document.getElementById("asof");
+const count = document.getElementById("count");
+const leftStatus = document.getElementById("leftStatus");
+const coinBody = document.getElementById("coinBody");
+
+const fmtUSD = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
+const fmtPct = new Intl.NumberFormat("en-US",{maximumFractionDigits:2});
+const fmtBig = new Intl.NumberFormat("en-US",{notation:"compact",compactDisplay:"short",maximumFractionDigits:2});
+
+function pctClass(v){
+  if (v === null || v === undefined || Number.isNaN(v)) return "";
+  return v >= 0 ? "pos" : "neg";
+}
+function formatPct(v){
+  if (v === null || v === undefined || Number.isNaN(v)) return "—";
+  const sign = v > 0 ? "+" : "";
+  return sign + fmtPct.format(v) + "%";
+}
+
+let coinData = [];
+let selectedId = "bitcoin";
+
+async function loadLeft(){
+  leftStatus.textContent = "Loading…";
+  leftStatus.classList.remove("error");
+
+  try{
+    const res = await fetch(CG_URL, { headers:{ accept:"application/json" }});
+    if(!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    // CoinGecko returns most popular first; we want least popular at top:
+    coinData = [...data].reverse();
+
+    const newest = data
+      .map(c => new Date(c.last_updated).getTime())
+      .filter(t => !Number.isNaN(t))
+      .sort((a,b)=>b-a)[0];
+
+    //asof.textContent = newest ? `As of: ${new Date(newest).toLocaleString()}` : "As of: —";
+    renderLeft();
+    leftStatus.textContent = "";
+  }catch(err){
+    console.error(err);
+    leftStatus.textContent = "Error loading CoinGecko. Try Refresh.";
+    leftStatus.classList.add("error");
+    coinBody.innerHTML = "";
+    count.textContent = "Coins: —";
+    asof.textContent = "";
+  }
+}
+
+function renderLeft(){
+  const q = search.value.trim().toLowerCase();
+
+  const filtered = coinData.filter(c => {
+    if (!q) return true;
+    return (c.symbol && c.symbol.toLowerCase().includes(q)) ||
+           (c.name   && c.name.toLowerCase().includes(q)) ||
+           (c.id     && c.id.toLowerCase().includes(q));
+  });
+
+  count.textContent = `Coins: ${filtered.length}`;
+
+  coinBody.innerHTML = filtered.map(c => `
+    <tr data-id="${c.id}">
+      <td>
+        <div class="coinCell">
+          <img loading="lazy" src="${c.image}" alt="${c.symbol ?? ""}">
+          <div>
+            <div class="sym">${(c.symbol ?? "").toUpperCase()}</div>
+            <div class="name">${c.name ?? ""}</div>
+          </div>
+        </div>
+      </td>
+      <td class="right mono">${fmtUSD.format(c.current_price ?? 0)}</td>
+      <td class="right mono ${pctClass(c.price_change_percentage_24h)}">${formatPct(c.price_change_percentage_24h)}</td>
+      <td class="right mono">${fmtBig.format(c.market_cap ?? 0)}</td>
+    </tr>
+  `).join("");
+
+  leftStatus.textContent = filtered.length ? "" : "No results.";
+
+  // ✅ keep the right chart from disappearing after big left renders
+  setTimeout(() => {
+    resizeCanvas();
+    draw();
+  }, 0);
+
+  // highlight selected
+  [...coinBody.querySelectorAll("tr")].forEach(tr => {
+    tr.classList.toggle("selectedRow", tr.dataset.id === selectedId);
+  });
+}
+
+/* click a coin -> changes SIM symbol & seeds price */
+coinBody.addEventListener("click", (e) => {
+  const tr = e.target.closest("tr");
+  if (!tr) return;
+  const id = tr.dataset.id;
+  const coin = coinData.find(c => c.id === id);
+  if (!coin) return;
+
+  selectedId = id;
+  [...coinBody.querySelectorAll("tr")].forEach(r => r.classList.toggle("selectedRow", r.dataset.id === selectedId));
+
+  const sym = (coin.symbol ?? "BTC").toUpperCase();
+  document.getElementById("simSymbol").textContent = `SIM: ${sym}USD`;
+
+  // Seed sim price:
+  // - If coin price is reasonable for our sim range, use it
+  // - Otherwise seed a random 300..90000
+  const seed = Number(coin.current_price);
+  if (Number.isFinite(seed) && seed >= 300 && seed <= 90000){
+    resetSim(seed);
+  }else{
+    resetSim(rand(300, 90000));
+  }
+});
+
+search.addEventListener("input", renderLeft);
+refreshBtn.addEventListener("click", () => { loadLeft(); });
+
+/* =========================
+   RIGHT: Sim Chart + Tape
+   ========================= */
+const canvas = document.getElementById("chart");
+const ctx = canvas.getContext("2d");
+
+const simPriceEl = document.getElementById("simPrice");
+const simDeltaEl = document.getElementById("simDelta");
+const tradeChip = document.getElementById("tradeChip");
+
+const hlPill = document.getElementById("hlPill");
+const vwapPill = document.getElementById("vwapPill");
+
+const tapeBody = document.getElementById("tapeBody");
+
+const WINDOW = 240;                 // chart points
+const MAX_TAPE_ROWS = 220;          // keep memory stable
+const TICK_MS = 220;                // speed of updates
+
+let series = [];
+let volumes = [];
+let last = 42000;
+let open = 42000;
+let tradesCount = 0;
+
+function rand(min, max){
+  return Math.random() * (max - min) + min;
+}
+function clamp(v, a, b){
+  return Math.max(a, Math.min(b, v));
+}
+function nowTime(){
+  const d = new Date();
+  return d.toLocaleTimeString([], {hour12:false});
+}
+function fmtMoney(v){
+  return fmtUSD.format(v);
+}
+function fmtSize(v){
+  return v.toFixed(3);
+}
+
+function resetSim(seed){
+  tradesCount = 0;
+  tradeChip.textContent = `Trades: ${tradesCount}`;
+  open = seed;
+  last = seed;
+  series = [];
+  volumes = [];
+
+  for (let i=0;i<WINDOW;i++){
+    const wobble = (Math.sin(i/12) * 0.01 + rand(-0.004, 0.004));
+    const p = clamp(seed * (1 + wobble), 300, 9000);
+    series.push(p);
+    volumes.push(rand(0.05, 1.6));
+  }
+
+  tapeBody.innerHTML = "";
+  resizeCanvas();
+  draw();
+  updateHeader();
+}
+
+/* ✅ resize canvas based on chartWrap, never to 0 */
+function resizeCanvas(){
+  const wrap = document.querySelector(".chartWrap");
+  if (!wrap) return;
+
+  const r = wrap.getBoundingClientRect();
+  const w = Math.max(1, Math.floor(r.width - 0));  // full wrap width
+  const h = Math.max(1, Math.floor(r.height - 0)); // full wrap height
+
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.width  = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+
+  canvas.style.width  = w + "px";
+  canvas.style.height = h + "px";
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+/* ✅ observe layout changes (prevents “shrinking to nothing”) */
+(() => {
+  const wrap = document.querySelector(".chartWrap");
+  if (!wrap) return;
+  const ro = new ResizeObserver(() => {
+    resizeCanvas();
+    draw();
+  });
+  ro.observe(wrap);
+})();
+
+function vwapCalc(){
+  let num = 0, den = 0;
+  for (let i=0;i<series.length;i++){
+    num += series[i] * volumes[i];
+    den += volumes[i];
+  }
+  return den ? (num / den) : series[series.length-1];
+}
+
+function updateHeader(){
+  const price = series[series.length-1] ?? last;
+  const delta = price - open;
+  const pct = open ? (delta / open) * 100 : 0;
+
+  simPriceEl.textContent = fmtMoney(price);
+
+  const sign = delta >= 0 ? "+" : "";
+  simDeltaEl.textContent = `${sign}${fmtMoney(delta)} (${sign}${pct.toFixed(2)}%)`;
+  simDeltaEl.style.color = delta >= 0 ? "var(--good)" : "var(--bad)";
+
+  const hi = Math.max(...series);
+  const lo = Math.min(...series);
+  hlPill.textContent = `H: ${fmtMoney(hi)}  •  L: ${fmtMoney(lo)}`;
+
+  const vw = vwapCalc();
+  vwapPill.textContent = `VWAP: ${fmtMoney(vw)}`;
+}
+
+function draw(){
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+
+  ctx.clearRect(0,0,w,h);
+
+  // plot area padding so pills never get covered
+  const pad = {l: 10, r: 10, t: 28, b: 12};
+  const pw = w - pad.l - pad.r;
+  const ph = h - pad.t - pad.b;
+
+  // grid
+  ctx.globalAlpha = 0.25;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1;
+  for (let i=1;i<=3;i++){
+    const y = pad.t + (ph*i/4);
+    ctx.beginPath();
+    ctx.moveTo(pad.l, y);
+    ctx.lineTo(pad.l+pw, y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  if (series.length < 2) return;
+
+  const hi = Math.max(...series);
+  const lo = Math.min(...series);
+  const range = Math.max(1e-9, hi - lo);
+
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#e8eefc";
+  ctx.beginPath();
+
+  for (let i=0;i<series.length;i++){
+    const x = pad.l + (pw * i/(series.length-1));
+    const y = pad.t + ph - (ph * (series[i] - lo) / range);
+    if (i === 0) ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+
+  // last price dot
+  const lx = pad.l + pw;
+  const ly = pad.t + ph - (ph * (series[series.length-1] - lo) / range);
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  ctx.arc(lx, ly, 3, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function addTradeRow(action, price, size){
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td class="mono">${nowTime()}</td>
+    <td style="font-weight:800; color:${action === "Hunt" ? "var(--good)" : "var(--bad)"}">${action}</td>
+    <td class="right mono">${fmtMoney(price)}</td>
+    <td class="right mono">${fmtSize(size)}</td>
+  `;
+  tapeBody.insertBefore(tr, tapeBody.firstChild);
+
+  // cap rows
+  while (tapeBody.children.length > MAX_TAPE_ROWS){
+    tapeBody.removeChild(tapeBody.lastChild);
+  }
+}
+
+function tick(){
+  // keep in range 300..90000
+  const p0 = series[series.length-1] ?? last;
+
+  // random-walk: more movement, looks “alive”
+  const step = rand(-0.012, 0.012);     // +/- 1.2%
+  const jump = (Math.random() < 0.06) ? rand(-0.06, 0.06) : 0; // occasional spikes
+  const next = clamp(p0 * (1 + step + jump), 300, 90000);
+
+  series.push(next);
+  volumes.push(rand(0.05, 1.6));
+  if (series.length > WINDOW){ series.shift(); volumes.shift(); }
+
+  // trade print
+  const action = (Math.random() < 0.5) ? "Hunt" : "Look for";
+  const printPrice = clamp(next * (1 + rand(-0.0015, 0.0015)), 300, 90000);
+  const size = rand(0.05, 1.55);
+
+  tradesCount++;
+  tradeChip.textContent = `Trades: ${tradesCount}`;
+  addTradeRow(action, printPrice, size);
+
+  updateHeader();
+  draw();
+}
+
+/* Start everything */
+loadLeft().then(() => {
+  // seed from BTC if present, else random
+  const btc = coinData.find(c => c.id === "bitcoin");
+  if (btc && Number.isFinite(btc.current_price)){
+    selectedId = "bitcoin";
+    resetSim(clamp(btc.current_price, 300, 90000));
+  }else{
+    resetSim(rand(300, 90000));
+  }
+  renderLeft();
+});
+
+window.addEventListener("resize", () => {
+  resizeCanvas();
+  draw();
+});
+
+// run sim
+setInterval(tick, TICK_MS);
+</script>
+
+</body>
+</html>
